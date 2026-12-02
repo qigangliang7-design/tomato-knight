@@ -15,6 +15,18 @@
 - **时间储蓄罐与游戏时长管理**：记录实际专注时长，家长可选择全额/一半存入；支持每周游戏时长上限控制及多档定期储蓄设置。
 - **数据导出与多家庭部署**：支持积分流水、专注记录、操作审计、完整业务 JSON 导出及 CSV 表格导出；提供 Docker Compose 一键部署、Caddy 自动 HTTPS 与 Restic 加密异地备份。
 
+## 用 AI 智能体一键部署（推荐）
+
+如果你不熟悉命令行，可以直接把本仓库地址发给任意 AI 编程助手 / 智能体（如 Antigravity、Codex、Claude Code、Cursor 等），复制下面这段话发送即可：
+
+```text
+请帮我部署这个开源项目：https://github.com/qigangliang7-design/tomato-knight
+要求：
+1. 先问我是想「在当前电脑本地免费体验」，还是「部署到我的云服务器（手机/iPad 跨设备用）」。
+2. 如果是本地体验：帮我拉取代码、检查 Node.js 24 环境、执行 npm ci && npm run build && npm start，并告诉我打开网址和 .data/setup-token 里的初始口令。
+3. 如果是云服务器部署：严格按照 deploy/部署步骤.md 和 compose.yaml 逐步带我操作，帮我自动生成高强度随机密钥写入 .env（不要把真实密钥写进代码），启动后验证 /api/health 与 HTTPS 访问正常。
+```
+
 ## 本地启动
 
 需要 Node.js 24。首次安装 `npm ci`，然后：
