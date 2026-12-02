@@ -1,0 +1,80 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: growth
+      POSTGRES_USER: growth
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U growth -d growth"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://growth:${DB_PASSWORD}@db:5432/growth
+      APP_ORIGIN: https://${APP_DOMAIN:?set APP_DOMAIN}
+      SETUP_TOKEN: ${SETUP_TOKEN:?set SETUP_TOKEN}
+      TRIAL_REGISTRATION: ${TRIAL_REGISTRATION:-0}
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
+      BACKUP_STATUS_PATH: /backup-status/status.json
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - backup-status:/backup-status:ro
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+  backup:
+    profiles: ["backup"]
+    build: ./deploy/backup
+    environment:
+      PGHOST: db
+      PGUSER: growth
+      PGDATABASE: growth
+      PGPASSWORD: ${DB_PASSWORD}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_ACCESS_KEY_SECRET:-}
+    volumes:
+      - backup-status:/status
+      - backup-cache:/root/.cache/restic
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
+  backup-status:
+  backup-cache:

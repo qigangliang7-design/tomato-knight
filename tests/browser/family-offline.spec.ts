@@ -1,0 +1,55 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+test('真实浏览器离线完成恢复同步，并查看旧会话暂存记录',async({page,context,request})=>{
+  const headers={'x-growth-client':'1'};
+  const post=async(path:string,data:any={})=>{
+    const r=await request.post('/api'+path,{headers,data:{request_id:randomUUID(),...data}});
+    expect(r.ok(),await r.text()).toBeTruthy();return r.json();
+  };
+  await post('/setup',{token:'browser-test-only',username:'browser-dad',password:'browser-password-123',nickname:'浏览器测试'});
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const task=await post('/tasks',{title:'断网验证任务',category:'学习',scheduled_date:today,estimated_seconds:900,points:2});
+  const second=await post('/tasks',{title:'遗留验证任务',category:'学习',scheduled_date:today,estimated_seconds:900,points:2});
+  const code=await post('/pairing-code');
+  await page.goto('/');
+  await page.getByRole('button',{name:'儿童设备配对',exact:true}).click();
+  await page.getByLabel('配对码',{exact:true}).fill(code.code);
+  await page.getByRole('button',{name:'连接番茄小骑士',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'断网验证任务',exact:true})).toBeVisible();
+  page.on('dialog',dialog=>dialog.accept());
+  await context.setOffline(true);
+  await page.getByRole('button',{name:'✓ 我完成了',exact:true}).first().click();
+  await expect(page.getByText('1 项待同步',{exact:true})).toBeVisible();
+  expect((await (await request.get('/api/state')).json()).family.balance).toBe(0);
+  await context.setOffline(false);
+  await expect.poll(async()=> (await (await request.get('/api/state')).json()).family.balance,{timeout:15000}).toBe(2);
+  await expect(page.getByText('1 项待同步',{exact:true})).toHaveCount(0);
+  const state=(await (await request.get('/api/state')).json());
+  expect(state.tasks.find((t:any)=>t.id===task.id).status).toBe('completed');
+  // Leave another real queued operation, then change the cookie from another tab.
+  await context.setOffline(true);
+  await page.getByRole('button').filter({hasText:'遗留验证任务'}).click();
+  await page.getByRole('button',{name:'✓ 我完成了',exact:true}).click();
+  await expect(page.getByText('1 项待同步',{exact:true})).toBeVisible();
+  const other=await context.newPage();
+  // Bring the network back only after routing the old tab away from API replay.
+  await page.route('**/api/**',route=>route.abort());
+  await context.setOffline(false);
+  await other.request.post('/api/logout',{headers,data:{}});
+  await other.goto('/');
+  await other.getByLabel('家长账号',{exact:true}).fill('browser-dad');
+  await other.getByLabel('密码',{exact:true}).fill('browser-password-123');
+  await other.getByRole('button',{name:'进入家长管理',exact:true}).click();
+  await other.getByRole('button',{name:'设置',exact:true}).click();
+  await other.getByRole('button',{name:'查看或刷新',exact:true}).click();
+  await expect(other.getByText(/记录 1 · 1 项 · 待核对/)).toBeVisible();
+  const download=other.waitForEvent('download');
+  await other.getByRole('button',{name:'导出核对副本',exact:true}).click();
+  expect((await download).suggestedFilename()).toBe('家庭暂存操作核对.json');
+  other.on('dialog',dialog=>dialog.accept());
+  await other.getByRole('button',{name:'已核对，标记处理',exact:true}).click();
+  await expect(other.getByText(/已处理，副本保留/)).toBeVisible();
+  const final=(await (await request.get('/api/state')).json());
+  expect(final.family.balance).toBe(2);
+  expect(final.tasks.find((t:any)=>t.id===second.id).status).toBe('todo');
+});

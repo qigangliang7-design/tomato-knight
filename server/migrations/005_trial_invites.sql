@@ -1,0 +1,5 @@
+CREATE TABLE platform_admins(id uuid PRIMARY KEY, username text UNIQUE NOT NULL, password_hash text NOT NULL, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE trial_settings(id integer PRIMARY KEY CHECK(id=1), max_families integer NOT NULL DEFAULT 5 CHECK(max_families=5));
+INSERT INTO trial_settings(id) VALUES(1);
+CREATE TABLE trial_invites(id uuid PRIMARY KEY, code_hash text UNIQUE NOT NULL, note text NOT NULL DEFAULT '', created_by uuid NOT NULL REFERENCES platform_admins(id), created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL DEFAULT now()+interval '7 days', revoked_at timestamptz, used_at timestamptz, used_family_id integer UNIQUE REFERENCES families(id), CHECK((used_at IS NULL)=(used_family_id IS NULL)));
+CREATE TABLE platform_audit(id uuid PRIMARY KEY, admin_id uuid REFERENCES platform_admins(id), action text NOT NULL, entity_id text NOT NULL, details jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());
