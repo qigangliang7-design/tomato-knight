@@ -47,14 +47,20 @@ test('试用邀请单次、7天、撤销和并发名额限制，失败不消耗�
     assert.equal((await registration(expired.code,'expired')).statusCode,409);
     const revoked=await service.issue(admin);await service.revoke(admin,revoked.id);await service.revoke(admin,revoked.id);
     assert.equal((await registration(revoked.code,'revoked')).statusCode,409);
-    // Original + first + two more = 4. Two simultaneous candidates for last slot.
+    // Original + first + two more = 4. Unlimited by default: 5th & 6th both succeed.
     for(const name of ['third','fourth'])assert.equal((await registration((await service.issue(admin)).code,name)).statusCode,200);
+    const fifth=await service.issue(admin),sixth=await service.issue(admin);
+    const unlimited=await Promise.all([registration(fifth.code,'fifth'),registration(sixth.code,'sixth')]);
+    assert.deepEqual(unlimited.map(r=>r.statusCode).sort(),[200,200]);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM families')).rows[0].n,6);
+    // Optional explicit cap still serializes concurrent registrations for the last slot.
+    await db.query('UPDATE trial_settings SET max_families=7 WHERE id=1');
     const finalA=await service.issue(admin),finalB=await service.issue(admin);
-    const last=await Promise.all([registration(finalA.code,'fifth'),registration(finalB.code,'sixth')]);
+    const last=await Promise.all([registration(finalA.code,'seventh'),registration(finalB.code,'eighth')]);
     assert.deepEqual(last.map(r=>r.statusCode).sort(),[200,409]);
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM families')).rows[0].n,5);
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM parents')).rows[0].n,5);
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM savings_wallet')).rows[0].n,5);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM families')).rows[0].n,7);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM parents')).rows[0].n,7);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM savings_wallet')).rows[0].n,7);
     const unused=last[0].statusCode===409?finalA:finalB;
     assert.equal((await db.query('SELECT used_at FROM trial_invites WHERE id=$1',[unused.id])).rows[0].used_at,null);
     const audit=JSON.stringify((await db.query('SELECT * FROM platform_audit')).rows);

@@ -52,7 +52,7 @@ export function trialInvites(db:Database) {
       const total=(await q.query('SELECT count(*)::int AS n FROM trial_invites')).rows[0].n;
       const families=(await q.query('SELECT count(*)::int AS n FROM families')).rows[0].n;
       const max=(await q.query('SELECT max_families FROM trial_settings WHERE id=1')).rows[0].max_families;
-      return {items:rows,total,nextOffset:offset+rows.length<total?offset+rows.length:null,families,maxFamilies:max,remainingFamilies:Math.max(0,max-families)};
+      return {items:rows,total,nextOffset:offset+rows.length<total?offset+rows.length:null,families,maxFamilies:max,remainingFamilies:max===null?null:Math.max(0,max-families)};
     });
   }
   return {issue,revoke,list};
@@ -72,7 +72,7 @@ export function registerTrialRegistration(app:FastifyInstance,db:Database,produc
         const invite=(await q.query('SELECT *,expires_at<=now() AS expired FROM trial_invites WHERE code_hash=$1 FOR UPDATE',[digest(b.code.toUpperCase())])).rows[0];
         if(!invite || invite.expired || invite.revoked_at || invite.used_at)fail('邀请码无效、已过期或已使用，请联系邀请你的管理员',409);
         const count=(await q.query('SELECT count(*)::int AS n FROM families')).rows[0].n;
-        if(count>=config.max_families)fail('本批试用名额已满，请联系管理员',409);
+        if(config.max_families!==null && count>=config.max_families)fail('本批试用名额已满，请联系管理员',409);
         if((await q.query('SELECT id FROM parents WHERE username=$1',[b.username])).rows.length)fail('这个账号名已被使用',409);
         const family=(await q.query('INSERT INTO families(nickname) VALUES($1) RETURNING id',[b.nickname])).rows[0];
         const parent=(await q.query("INSERT INTO parents(family_id,family_role,username,password_hash,display_name) VALUES($1,'owner',$2,$3,'家长') RETURNING id",[family.id,b.username,salt+':'+derived.toString('hex')])).rows[0];

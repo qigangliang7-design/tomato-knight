@@ -42,7 +42,7 @@ test('平台家庭列表仅管理员可读，分页包含暂停家庭且不泄�
     const first=(await get(admin,'?limit=2')).json(),last=(await get(admin,'?limit=2&offset=2')).json();
     assert.equal(first.nextOffset,2);assert.equal(last.nextOffset,null);
     assert.deepEqual([...first.items,...last.items],list.items);
-    assert.deepEqual((await get(admin,'?offset=99')).json(),{items:[],total:3,activeCount:2,suspendedCount:1,maxFamilies:5,nextOffset:null});
+    assert.deepEqual((await get(admin,'?offset=99')).json(),{items:[],total:3,activeCount:2,suspendedCount:1,maxFamilies:null,nextOffset:null});
     for(const query of ['?limit=0','?limit=101','?limit=1.5','?offset=-1','?offset=10001','?offset=abc'])assert.equal((await get(admin,query)).statusCode,400,query);
     assert.deepEqual((await db.query('SELECT * FROM families ORDER BY id')).rows,before);
     assert.equal((await app.inject({url:'/api/state',headers:{cookie:admin}})).statusCode,401);

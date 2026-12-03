@@ -35,7 +35,7 @@ type FamilyList = {
   total:number;
   activeCount:number;
   suspendedCount:number;
-  maxFamilies:number;
+  maxFamilies:number|null;
   nextOffset:number|null;
 };
 type ResetTarget = {
@@ -81,7 +81,7 @@ export function PlatformAdmin() {
   const [error,setError]=useState('');
   const [tab,setTab]=useState<'families'|'audit'>('families');
   const [auditTick,setAuditTick]=useState(0);
-  const [familyStats,setFamilyStats]=useState<{total:number;active:number;suspended:number;max:number}|null>(null);
+  const [familyStats,setFamilyStats]=useState<{total:number;active:number;suspended:number;max:number|null}|null>(null);
   const [auditTotal,setAuditTotal]=useState<number|null>(null);
   const [backupStatus,setBackupStatus]=useState<BackupStatus|null>(null);
   const version=useRef(0);
@@ -202,8 +202,8 @@ export function PlatformAdmin() {
 
     <section className="admin-stats" aria-label="后台概览">
       <div className="stat-tile">
-        <span>已建家庭 / 名额上限</span>
-        <strong>{familyStats ? `${familyStats.total} / ${familyStats.max}` : '—'}</strong>
+        <span>已建家庭</span>
+        <strong>{familyStats ? (familyStats.max === null ? `${familyStats.total} 个（不限）` : `${familyStats.total} / ${familyStats.max}`) : '—'}</strong>
       </div>
       <div className="stat-tile">
         <span>启用中 / 已暂停</span>
@@ -283,7 +283,7 @@ function FamilyManager({
 }:{
   onExpired:()=>void;
   onAuditChanged:()=>void;
-  onStats:(s:{total:number;active:number;suspended:number;max:number})=>void;
+  onStats:(s:{total:number;active:number;suspended:number;max:number|null})=>void;
 }) {
   const [list,setList]=useState<FamilyList|null>(null);
   const [offset,setOffset]=useState(0);
@@ -318,7 +318,7 @@ function FamilyManager({
           total:data.total,
           active:data.activeCount ?? data.items.filter(x=>x.status==='active').length,
           suspended:data.suspendedCount ?? data.items.filter(x=>x.status==='suspended').length,
-          max:data.maxFamilies ?? 5,
+          max:data.maxFamilies ?? null,
         });
       }
     }catch(e){if(run===generation.current)setList(null);failed(e,run);}
@@ -436,7 +436,7 @@ function FamilyManager({
         <button disabled={busy} onClick={()=>void load(offset)}>刷新列表</button>
         <button
           className="primary"
-          disabled={busy || (list!==null && list.total>=list.maxFamilies)}
+          disabled={busy || (list!==null && list.maxFamilies!==null && list.total>=list.maxFamilies)}
           onClick={()=>{
             setError('');setMessage('');
             setNewUsername('');
@@ -516,7 +516,7 @@ function FamilyManager({
         </article>)}
       </div>}
       <div className="admin-pager">
-        <span className="muted">共 {list.total} 个家庭（上限 {list.maxFamilies} 个）</span>
+        <span className="muted">共 {list.total} 个家庭{list.maxFamilies !== null ? `（上限 ${list.maxFamilies} 个）` : '（不限名额）'}</span>
         <div className="actions">
           <button disabled={busy || offset===0} onClick={()=>void load(Math.max(0,offset-20))}>上一页</button>
           <span>第 {Math.floor(offset/20)+1} 页</span>

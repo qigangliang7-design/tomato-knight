@@ -38,7 +38,7 @@ test('管理员邀请列表、状态、撤销和权限隔离',async()=>{
   assert.equal((await post(`/admin/invites/${used.id}/revoke`,{},admin)).statusCode,409);
   const response=await get('/admin/invites',admin),list=response.json();
   assert.equal(response.headers['cache-control'],'no-store');
-  assert.equal(list.total,4);assert.equal(list.families,2);assert.equal(list.remainingFamilies,3);
+  assert.equal(list.total,4);assert.equal(list.families,2);assert.equal(list.maxFamilies,null);assert.equal(list.remainingFamilies,null);
   for(const [id,status] of [[active.id,'active'],[revoked.id,'revoked'],[expired.id,'expired'],[used.id,'used']])assert.equal(list.items.find((r:any)=>r.id===id).status,status);
   assert.equal(list.items.find((r:any)=>r.id===used.id).used_family_id,registration.json().familyId);
   for(const i of [active,revoked,expired,used])assert.ok(!response.body.includes(i.code));

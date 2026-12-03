@@ -59,7 +59,7 @@ export async function database(url?: string, options: { multiFamily?: boolean } 
       "001_pairing_no_expiry",
       "002_parents_bonus",
       "003_savings",
-      ...(options.multiFamily ? ["004_multi_family", "005_trial_invites", "006_single_parent", "007_platform_sessions", "008_password_resets", "009_multi_savings_terms", "010_reward_icon", "011_weekly_game_limit", "012_parent_onboarding", "013_savings_settings"] : []),
+      ...(options.multiFamily ? ["004_multi_family", "005_trial_invites", "006_single_parent", "007_platform_sessions", "008_password_resets", "009_multi_savings_terms", "010_reward_icon", "011_weekly_game_limit", "012_parent_onboarding", "013_savings_settings", "014_unlimited_families"] : []),
     ]) {
       if (
         !(await q.query("SELECT id FROM schema_migrations WHERE id=$1", [id]))

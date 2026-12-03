@@ -121,7 +121,7 @@ dbexec pg_restore --no-owner --no-acl --exit-on-error -U growth -d "$check_db" <
 counts="SELECT (SELECT count(*) FROM parents),(SELECT count(*) FROM tasks),(SELECT count(*) FROM ledger),(SELECT balance FROM families WHERE id=1),(SELECT count(*) FROM sessions),(SELECT count(*) FROM focus_sessions),(SELECT count(*) FROM rewards),(SELECT count(*) FROM redemptions)"
 dbexec psql -U growth -d growth -XAt -v ON_ERROR_STOP=1 -c "$counts" > "$backup/before.txt"
 
-# 仅在临时恢复库上演练多家庭迁移（004～013），原库在演练通过前不被修改。
+# 仅在临时恢复库上演练多家庭迁移（004～014），原库在演练通过前不被修改。
 stage run --rm --no-deps -T -e "VERIFY_DATABASE=$check_db" app node --import tsx --input-type=module -e '
 import {database} from "./server/db.ts";
 const u=new URL(process.env.DATABASE_URL);
@@ -130,7 +130,7 @@ u.pathname="/"+process.env.VERIFY_DATABASE;
 const d=await database(u.href,{multiFamily:true});
 try {
   const migrations=(await d.query("SELECT id FROM schema_migrations")).rows.map(x=>x.id);
-  for(const id of ["004_multi_family","005_trial_invites","006_single_parent","007_platform_sessions","008_password_resets","009_multi_savings_terms","010_reward_icon","011_weekly_game_limit","012_parent_onboarding","013_savings_settings"]){
+  for(const id of ["004_multi_family","005_trial_invites","006_single_parent","007_platform_sessions","008_password_resets","009_multi_savings_terms","010_reward_icon","011_weekly_game_limit","012_parent_onboarding","013_savings_settings","014_unlimited_families"]){
     if(!migrations.includes(id))throw Error("缺少迁移："+id);
   }
   await d.query("SELECT seconds FROM savings_wallet WHERE family_id=1");
@@ -139,7 +139,7 @@ try {
 '
 dbexec psql -U growth -d "$check_db" -XAt -v ON_ERROR_STOP=1 -c "$counts" > "$backup/restored.txt"
 cmp "$backup/before.txt" "$backup/restored.txt"
-echo '备份已在临时数据库恢复，多家庭迁移（004～013）演练及原家庭数据数量核对通过。'
+echo '备份已在临时数据库恢复，多家庭迁移（004～014）演练及原家庭数据数量核对通过。'
 
 # 演练通过后再同步新版本代码并切换容器（保留线上 .env）。
 files_synced=1

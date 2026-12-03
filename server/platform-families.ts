@@ -29,7 +29,7 @@ export function registerPlatformFamilies(app:FastifyInstance,db:Database) {
         if(!(await q.query('SELECT id FROM platform_sessions WHERE id=$1 AND expires_at>clock_timestamp()',[admin.session_id])).rows.length)
           fail('管理员登录已失效，请重新登录',401);
         const count=(await q.query('SELECT count(*)::int AS n FROM families')).rows[0].n;
-        if(count>=config.max_families)fail(`已达家庭名额上限（最多 ${config.max_families} 个家庭）`,409);
+        if(config.max_families!==null && count>=config.max_families)fail(`已达家庭名额上限（最多 ${config.max_families} 个家庭）`,409);
         if((await q.query('SELECT id FROM parents WHERE username=$1',[b.username])).rows.length)
           fail('这个家长账号名已被使用，请换一个',409);
         const family=(await q.query("INSERT INTO families(nickname) VALUES('小朋友') RETURNING id,nickname,status,created_at")).rows[0];
